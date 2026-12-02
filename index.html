@@ -10,13 +10,15 @@
   body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f5f5f5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
   .card{width:100%;max-width:340px;background:#fff;border-radius:40px;padding:10px;box-shadow:0 30px 50px -20px rgba(0,0,0,.18)}
   .media{position:relative;height:310px;border-radius:30px;overflow:hidden;background:#d9d9d9}
-  .media img{width:100%;height:100%;object-fit:cover;display:block}
+  .slides{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .slides::-webkit-scrollbar{display:none}
+  .slides img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;display:block;scroll-snap-align:center}
   .tag{position:absolute;top:12px;left:12px;color:#fff;font-size:14px;padding:6px 12px;border-radius:14px;background:rgba(0,0,0,.18);backdrop-filter:blur(6px)}
   .logo{position:absolute;top:12px;right:12px;width:50px;height:50px;border-radius:50%;background:#fff;overflow:hidden;display:none;align-items:center;justify-content:center}
   .logo img{width:75%;height:75%;object-fit:contain}
   .dots{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
-  .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55)}
-  .dots i:first-child{background:#fff}
+  .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55);transition:background .2s}
+  .dots i.on{background:#fff}
   .info{padding:20px 12px 10px}
   h1{font-size:21px;font-weight:700;color:#000;letter-spacing:-.2px}
   .sub{font-size:17px;font-weight:600;color:#a0a0a0;margin-top:6px}
@@ -44,10 +46,10 @@
 
 <main class="card">
   <div class="media">
-    <img id="product" alt="Product">
+    <div class="slides" id="slides"><img id="s1" alt="Product 1"><img id="s2" alt="Product 2"></div>
     <span class="tag" id="tag"></span>
     <div class="logo" id="logo"><img id="logoImg" alt=""></div>
-    <div class="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="dots" id="dots"></div>
   </div>
   <div class="info">
     <h1 id="title"></h1>
@@ -124,7 +126,25 @@ function loadImg(el, names, onFail){
   el.onerror = () => { i++; i < names.length ? el.src = names[i] : onFail && onFail(); };
   el.src = names[0];
 }
-loadImg($('product'), ['product.jpg','product.jpeg','product.png','product.webp']);
+const slidesEl = $('slides'), dotsEl = $('dots');
+function buildDots(){
+  const n = slidesEl.querySelectorAll('img').length;
+  dotsEl.innerHTML = '';
+  if(n < 2) return;
+  for(let i=0;i<n;i++) dotsEl.appendChild(document.createElement('i'));
+  setDot();
+}
+function setDot(){
+  const w = slidesEl.clientWidth || 1;
+  const idx = Math.round(slidesEl.scrollLeft / w);
+  [...dotsEl.children].forEach((d,i) => d.classList.toggle('on', i === idx));
+}
+slidesEl.addEventListener('scroll', setDot, {passive:true});
+// image 1: product.jpg / product1.jpg ; image 2: product2.jpg  (jpg, jpeg, png, webp)
+const ext = ['jpg','jpeg','png','webp'];
+loadImg($('s1'), [...ext.map(e=>'product.'+e), ...ext.map(e=>'product1.'+e)], () => { $('s1').remove(); buildDots(); });
+loadImg($('s2'), ext.map(e=>'product2.'+e), () => { $('s2').remove(); buildDots(); });
+buildDots();
 loadImg($('logoImg'), ['logo.png','logo.jpg','logo.webp','logo.svg'], () => {});
 $('logoImg').onload = () => $('logo').style.display = 'flex';
 
@@ -132,21 +152,42 @@ $('logoImg').onload = () => $('logo').style.display = 'flex';
 const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (matchMedia('(pointer:coarse)').matches && innerWidth < 900);
 if(!isMobile){ $('pc').style.display = 'flex'; document.querySelector('main').style.display = 'none'; }
 
-// UPI payment
+// UPI payment: GPay first, then PhonePe, then Paytm, then any UPI app
 if($('buy')) $('buy').addEventListener('click', () => {
-  if(!PRODUCT.upiId || !PRODUCT.amount){ $('msg').textContent = 'Amount missing in details.txt'; $('msg').style.display = 'block'; return; }
-  const p = new URLSearchParams({
+  if(!PRODUCT.amount){ $('msg').textContent = 'Amount missing in details.txt'; $('msg').style.display = 'block'; return; }
+  const q = new URLSearchParams({
     pa: PRODUCT.upiId, pn: PRODUCT.payeeName,
     am: Number(PRODUCT.amount).toFixed(2), cu: 'INR', tn: PRODUCT.note
-  });
-  const m = $('msg');
-  m.style.display = 'none';
-  const t = setTimeout(() => {
-    m.textContent = 'No UPI app opened. Please install GPay / PhonePe / Paytm and try again.';
-    m.style.display = 'block';
-  }, 2500);
-  document.addEventListener('visibilitychange', () => { if(document.hidden) clearTimeout(t); }, {once:true});
-  window.location.href = 'upi://pay?' + p.toString();
+  }).toString();
+  const m = $('msg'); m.style.display = 'none';
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const back = location.href.split('#')[0] + '#pay';
+  const android = pkg => 'intent://pay?' + q + '#Intent;scheme=upi;package=' + pkg +
+                         ';S.browser_fallback_url=' + encodeURIComponent(back) + ';end';
+  const chain = isIOS
+    ? ['gpay://upi/pay?' + q, 'phonepe://pay?' + q, 'paytmmp://pay?' + q, 'upi://pay?' + q]
+    : [android('com.google.android.apps.nbu.paisa.user'),
+       android('com.phonepe.app'),
+       android('net.one97.paytm'),
+       'upi://pay?' + q];
+
+  let opened = false, i = 0, timer;
+  const onHide = () => { if(document.hidden){ opened = true; clearTimeout(timer); } };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', () => { opened = true; clearTimeout(timer); }, {once:true});
+
+  const next = () => {
+    if(opened) return;
+    if(i >= chain.length){
+      m.textContent = 'No UPI app found. Please install GPay, PhonePe or Paytm and try again.';
+      m.style.display = 'block';
+      document.removeEventListener('visibilitychange', onHide);
+      return;
+    }
+    window.location.href = chain[i++];
+    timer = setTimeout(next, 1400);   // app did not open -> try the next one
+  };
+  next();
 });
 
 /* ---- Protection (deterrent only) ---- */
