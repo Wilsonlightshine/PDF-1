@@ -1,0 +1,9 @@
+# Edit only this file. Format: key = value  (one per line)
+title = Photo chocolate wrapper
+subtitle = Digital PDF
+description = Turn your creativity into a profitable business with Custom Chocolate Wrappers! 🍫
+Create personalised wrappers for birthdays, weddings and special occasions, and sell them to earn money.
+Get the complete step-by-step guide for just ₹10 and start your own business today!
+tag = Best Seller
+amount = 10
+currency = ₹

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Product Card</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  img{-webkit-user-drag:none;user-drag:none;pointer-events:none}
+  body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f5f5f5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{width:100%;max-width:340px;background:#fff;border-radius:40px;padding:10px;box-shadow:0 30px 50px -20px rgba(0,0,0,.18)}
+  .media{position:relative;height:310px;border-radius:30px;overflow:hidden;background:#d9d9d9}
+  .media img{width:100%;height:100%;object-fit:cover;display:block}
+  .tag{position:absolute;top:12px;left:12px;color:#fff;font-size:14px;padding:6px 12px;border-radius:14px;background:rgba(0,0,0,.18);backdrop-filter:blur(6px)}
+  .logo{position:absolute;top:12px;right:12px;width:50px;height:50px;border-radius:50%;background:#fff;overflow:hidden;display:none;align-items:center;justify-content:center}
+  .logo img{width:75%;height:75%;object-fit:contain}
+  .dots{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+  .dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55)}
+  .dots i:first-child{background:#fff}
+  .info{padding:20px 12px 10px}
+  h1{font-size:21px;font-weight:700;color:#000;letter-spacing:-.2px}
+  .sub{font-size:17px;font-weight:600;color:#a0a0a0;margin-top:6px}
+  .desc{font-size:14.5px;font-weight:500;color:#a0a0a0;margin-top:12px;line-height:1.4}
+  .row{display:flex;align-items:center;justify-content:space-between;margin-top:26px}
+  .price{background:#ececec;border-radius:30px;padding:11px 20px;font-size:21px;font-weight:600}
+  .buy{display:flex;align-items:center;gap:10px;background:#000;color:#fff;border:0;border-radius:30px;padding:8px 10px 8px 20px;font-size:18px;font-weight:600;font-family:inherit;cursor:pointer}
+  .buy span{width:28px;height:28px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center}
+  .buy:active{transform:scale(.97)}
+  #msg{display:none;margin-top:12px;text-align:center;font-size:13px;color:#b00020;padding:0 8px}
+  /* PC warning */
+  #pc{position:fixed;inset:0;background:#fff;z-index:10;display:none;align-items:center;justify-content:center;text-align:center;padding:30px}
+  #pc div{max-width:360px}
+  #pc h2{font-size:22px;margin-bottom:10px}
+  #pc p{color:#777;font-size:15px;margin-bottom:18px}
+  #pc button{border:1px solid #ccc;background:#fff;border-radius:20px;padding:8px 16px;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+
+<div id="pc"><div>
+  <h2>📱 Better view for mobile</h2>
+  <p>Open this page on your phone to buy with UPI.</p>
+</div></div>
+
+<main class="card">
+  <div class="media">
+    <img id="product" alt="Product">
+    <span class="tag" id="tag"></span>
+    <div class="logo" id="logo"><img id="logoImg" alt=""></div>
+    <div class="dots"><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="info">
+    <h1 id="title"></h1>
+    <div class="sub" id="sub"></div>
+    <p class="desc" id="desc"></p>
+    <div class="row">
+      <div class="price" id="price"></div>
+      <button class="buy" id="buy">Buy Now
+        <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></span>
+      </button>
+    </div>
+    <p id="msg"></p>
+  </div>
+</main>
+
+<script>
+/* All text comes from details.txt (same folder). Edit that file only. */
+/* Payment details live here (not in details.txt). Values are base64 -> use btoa('your@upi') in a browser console to make new ones. */
+const _p = {
+  u: "d2lsc29uLnByaW5jZTE0MzVAb2tzYmk=",   // UPI ID
+  n: "V2lsc29uIFByaW5jZQ==",   // Payee name
+  t: "UERGIHB1cmNoYXNl"    // Note
+};
+const _d = x => atob(x);
+let PRODUCT = {
+  title: "Your PDF Title", subtitle: "Digital PDF",
+  description: "", tag: "", amount: 0, currency: "₹",
+  upiId: _d(_p.u), payeeName: _d(_p.n), note: _d(_p.t)
+};
+
+const $ = id => document.getElementById(id);
+
+function parseTxt(t){
+  const o = {};
+  t.replace(/^\uFEFF/,'').split(/\r?\n/).forEach(line => {
+    line = line.trim();
+    if(!line || line.startsWith('#')) return;
+    const i = line.indexOf('=');
+    if(i < 0) return;
+    o[line.slice(0,i).trim().toLowerCase()] = line.slice(i+1).trim();
+  });
+  return o;
+}
+
+function render(){
+  $('title').textContent = PRODUCT.title;
+  $('sub').textContent = PRODUCT.subtitle;
+  $('desc').textContent = PRODUCT.description;
+  $('price').textContent = PRODUCT.currency + PRODUCT.amount;
+  if(PRODUCT.tag){ $('tag').textContent = PRODUCT.tag; $('tag').style.display = ''; }
+  else $('tag').style.display = 'none';
+}
+
+fetch('details.txt?' + Date.now())
+  .then(r => { if(!r.ok) throw 0; return r.text(); })
+  .then(t => {
+    const d = parseTxt(t);
+    PRODUCT.title = d.title || PRODUCT.title;
+    PRODUCT.subtitle = d.subtitle || PRODUCT.subtitle;
+    PRODUCT.description = d.description || '';
+    PRODUCT.tag = d.tag || '';
+    PRODUCT.amount = Number(d.amount) || 0;
+    PRODUCT.currency = d.currency || '₹';
+    render();
+  })
+  .catch(() => {
+    render();
+    $('msg').textContent = 'details.txt could not be loaded. Host the folder online (or use Live Server) so the text file can be read.';
+    $('msg').style.display = 'block';
+  });
+
+function loadImg(el, names, onFail){
+  let i = 0;
+  el.onerror = () => { i++; i < names.length ? el.src = names[i] : onFail && onFail(); };
+  el.src = names[0];
+}
+loadImg($('product'), ['product.jpg','product.jpeg','product.png','product.webp']);
+loadImg($('logoImg'), ['logo.png','logo.jpg','logo.webp','logo.svg'], () => {});
+$('logoImg').onload = () => $('logo').style.display = 'flex';
+
+// Desktop warning
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (matchMedia('(pointer:coarse)').matches && innerWidth < 900);
+if(!isMobile){ $('pc').style.display = 'flex'; document.querySelector('main').style.display = 'none'; }
+
+// UPI payment
+if($('buy')) $('buy').addEventListener('click', () => {
+  if(!PRODUCT.upiId || !PRODUCT.amount){ $('msg').textContent = 'Amount missing in details.txt'; $('msg').style.display = 'block'; return; }
+  const p = new URLSearchParams({
+    pa: PRODUCT.upiId, pn: PRODUCT.payeeName,
+    am: Number(PRODUCT.amount).toFixed(2), cu: 'INR', tn: PRODUCT.note
+  });
+  const m = $('msg');
+  m.style.display = 'none';
+  const t = setTimeout(() => {
+    m.textContent = 'No UPI app opened. Please install GPay / PhonePe / Paytm and try again.';
+    m.style.display = 'block';
+  }, 2500);
+  document.addEventListener('visibilitychange', () => { if(document.hidden) clearTimeout(t); }, {once:true});
+  window.location.href = 'upi://pay?' + p.toString();
+});
+
+/* ---- Protection (deterrent only) ---- */
+['contextmenu','selectstart','dragstart','copy','cut'].forEach(ev =>
+  document.addEventListener(ev, e => e.preventDefault()));
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if(e.key === 'F12' ||
+     (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) ||
+     (e.metaKey && e.altKey && ['i','j','c','u'].includes(k)) ||
+     (e.ctrlKey && ['u','s','p','a'].includes(k)) ||
+     (e.metaKey && ['u','s','p','a'].includes(k))){
+    e.preventDefault(); e.stopPropagation(); return false;
+  }
+}, true);
+// Detect docked DevTools (window size gap) and blank the page
+(function(){
+  const guard = () => {
+    const open = (outerWidth - innerWidth > 160) || (outerHeight - innerHeight > 200);
+    document.body.style.display = open ? 'none' : '';
+  };
+  setInterval(guard, 700);
+})();
+</script>
+</body>
+</html>
